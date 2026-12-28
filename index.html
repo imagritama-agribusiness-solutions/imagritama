@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="imagritama-build" content="20261228-kanal1"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1b44"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="IMAGRITAMA"><meta name="format-detection" content="telephone=no"><style>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="imagritama-build" content="20261228-kasir1"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1b44"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="IMAGRITAMA"><meta name="format-detection" content="telephone=no"><style>
 
 @media (max-width:600px){
 
@@ -2767,6 +2767,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const t
 
 /* ====== ANALITIK PENJUALAN: tren modern, analisis fleksibel, produk teratas ====== */
 
+function kasirAman(){return typeof OL!=='undefined'&&!!OL.sess&&OL.role==='kasir'}
 function finOK(){return !(typeof OL!=='undefined'&&OL.sess&&['kasir','gudang'].includes(OL.role))}
 
 ui.tc={gran:'auto',met:'omzet+lk'};ui.an={dim:'grp',met:'omzet',typ:'donut',n:6};ui.tp={n:0,by:'omzet',grp:'sku'};
@@ -17415,7 +17416,7 @@ const RK={last:0,ts:'',err:''};
 
 async function ringkasanKirim(paksa){
 
-  if(typeof ONLINE==='undefined'||!ONLINE||!OL.sess||!['admin','kasir','gudang','keuangan'].includes(OL.role))return false;
+  if(typeof ONLINE==='undefined'||!ONLINE||!OL.sess||!['admin','gudang','keuangan'].includes(OL.role))return false;
 
   if(!paksa&&Date.now()-RK.last<600000)return false;
 
@@ -21741,6 +21742,7 @@ function hjBatas(sku,map){
 }
 
 function hjCek(items,diskon){
+  if(kasirAman())return []; /* kasir: batas harga diperiksa di server */
 
   const t=calcTotals(items,diskon),f=t.sub>0?1-t.dsc/t.sub:1,map=hjLastMap(),bad=[];
 
@@ -23751,6 +23753,7 @@ function lpEval(){
 }
 
 function lpButuh(E){
+  if(kasirAman())return {need:'bebas',paketOk:false,owner:false};
 
   const owner=lpOwner(),paketOk=P().strategi==='paket'&&E.lvl>=2&&E.m*100>=lsMin();
 
@@ -23775,6 +23778,7 @@ function lpBar(lvl,owner,cfg){
 }
 
 function lpStatusHtml(E,ov){
+  if(kasirAman())return '';
 
   if(!E.L.length)return '';
 
@@ -23816,9 +23820,9 @@ function lpNegoHtml(E){
 
   const m=mitraOf(P().mitra)||{},tk=m.tingkat||'umum',ed=lpOwner();
 
-  const dot=(x,price)=>{const e=price*E.f,mm=e>0?(e-x.hpp)/e:-1;return '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+LP_ST[lpLevel(mm*100)][2]+';margin-right:4px"></span>'};
+  const dot=(x,price)=>{if(kasirAman())return '';const e=price*E.f,mm=e>0?(e-x.hpp)/e:-1;return '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+LP_ST[lpLevel(mm*100)][2]+';margin-right:4px"></span>'};
 
-  return '<div class="card" style="margin-top:10px;padding:10px"><b>Nego cepat</b><div class="small muted" style="margin-bottom:6px">Satu ketukan mengisi harga. Titik warna menunjukkan status harga itu.</div>'
+  return '<div class="card" style="margin-top:10px;padding:10px"><b>Nego cepat</b><div class="small muted" style="margin-bottom:6px">Satu ketukan mengisi harga.'+(kasirAman()?'':' Titik warna menunjukkan status harga itu.')+'</div>'
 
    +E.L.map((x,i)=>{const n=+x.s.harga||0,L=lpTier(x.s,'langganan'),G=lpTier(x.s,'grosir'),lo=E.f>0&&x.lim>0?Math.ceil(x.lim/E.f):0;
 
@@ -29617,6 +29621,7 @@ ${S.docs.some(x=>x.no===d.no)&&D.doc[d.no]?jejakPosting(d.no):''}`}
 
     if(path==='ping'){await olRest('katalog_web?select=sku&limit=1');return {site:'Toko online IMAGRITAMA (Supabase)',mode:'semua'}}
 
+    if(path==='katalog'&&kasirAman())return {mode:'semua',ubah:0,sama:0};
     if(path==='katalog'){
 
       const items=(data.items||[]).filter(i=>i.web!==false).map((i,ix)=>{const s=skuOf(i.sku)||{};
@@ -32913,6 +32918,25 @@ ${adm?`<div class="row" style="align-items:flex-end;margin-top:8px"><div class="
 
 
 
+/* ====== PAGAR KASIR: data kasir lewat server tanpa harga modal; panel tidak digambar sebelum peran diketahui ====== */
+(function(){
+  if(!ONLINE)return;
+  const _rest=olRest;
+  olRest=async function(path,opt){
+    if(OL.role!=='kasir'||!/^app_state\?/.test(path))return _rest(path,opt);
+    const m=(opt&&opt.method)||'GET',rpc=(f,b)=>_rest('rpc/'+f,{method:'POST',body:JSON.stringify(b||{})});
+    if(m==='GET')return rpc(/select=versi$/.test(path)?'erp_versi':'erp_muat');
+    if(m==='PATCH'){const v=/versi=eq\.(\d+)/.exec(path),b=JSON.parse(opt.body);return rpc('erp_simpan',{p_versi:v?+v[1]:-1,p_data:b.data})}
+    throw new Error('Akun kasir tidak boleh melakukan ini');
+  };
+  const muat=()=>{const a=$('#app');if(a)a.innerHTML='<div id="olmuat" role="status" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#fff;color:#13223f;font-family:inherit"><b style="font-size:20px">IMAGRITAMA</b><span>Memuat data…</span></div>'};
+  onlineBoot=async function(){
+    muat();
+    if(olRecoveryInit())return;
+    try{const s=JSON.parse(localStorage.getItem(OLKEY)||'null');if(s&&s.refresh){OL.sess=s;await olStart();return}}catch(e){OL.sess=null;OL.role=null}
+    olLoginUI('');
+  };
+})();
 (function(){
 
   var c=null;try{c=new URLSearchParams(location.search).get('cek')}catch(e){}
@@ -35567,6 +35591,49 @@ ${dk?`<details class="pmu-dt" ${U.buka.pak||(e.gabung&&e.gabung!=='ya')?'open':'
 .pmu-ck2{display:block;width:100%;text-align:left;border:1px solid #f3c46b;background:#fff8e8;border-radius:12px;padding:12px 14px;margin-bottom:12px;font:500 14px Inter,Arial,sans-serif;color:#6b4300;cursor:pointer}.pmu-ck2 b{text-decoration:underline}
 @media(max-width:700px){.pmu-p{grid-template-columns:34px minmax(0,1fr)}.pmu-pa{grid-column:2;align-items:flex-start}.pmu-tb{justify-content:flex-start}.pmu-ik{font-size:22px}.pmu-ik img{width:34px;height:34px}.pmu-2,.pmu-sr{grid-template-columns:1fr}.pmu-3{grid-template-columns:repeat(2,minmax(0,1fr))}.pmu-st button{font-size:12px;gap:5px}.pmu-jn{grid-template-columns:1fr}.pmu-ft .btn{flex:1;padding:0 10px}.pmu-ft>span{display:none}#view .pmu .pmu-c{padding:14px 12px}}
 `;document.head.appendChild(c);
+})();
+</script>
+<script>
+/* ====== PAGAR KASIR: izin harga ====== */
+(function(){
+  if(!ONLINE)return;
+  /* batas harga: server hanya menjawab boleh atau ditahan, tidak pernah mengirim angka modal */
+  const KS={ok:false,sibuk:false,p:null};
+  const tutup=()=>{const e=document.getElementById('ks-ov');if(e)e.remove()};
+  function tahan(r){
+    tutup();const el=document.createElement('div');el.id='ks-ov';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+    el.style.cssText='position:fixed;inset:0;background:rgba(10,20,40,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+    el.innerHTML='<div style="background:#fff;color:#13223f;border-radius:14px;max-width:480px;width:100%;padding:18px;max-height:90vh;overflow:auto"><h3 style="margin:0 0 8px;color:#b42318">Harga perlu izin pemilik</h3>'
+      +(r.pesan?'<p style="color:#b42318">'+esc(r.pesan)+'</p>':'')+((r.sku||[]).length?'<p>Harga barang ini terlalu rendah:</p><ul style="margin:0 0 10px 18px;padding:0">'+r.sku.map(k=>'<li><b>'+esc((skuOf(k)||{}).nama||k)+'</b></li>').join('')+'</ul>':'')
+      +'<p class="small">Naikkan harga, atau minta pemilik memasukkan PIN.</p><div class="field"><label class="lbl" for="ks-al">Alasan</label><input class="in" id="ks-al" maxlength="200"></div><div class="field"><label class="lbl" for="ks-pin">PIN pemilik</label><input class="in" id="ks-pin" type="password" inputmode="numeric" autocomplete="off"></div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" data-act="ks-batal">Batal, ubah harga</button><button class="btn pri" data-act="ks-izin">Pakai PIN</button></div></div>';
+    document.body.appendChild(el);
+  }
+  async function cek(pin,alasan){
+    const p=KS.p;if(!p||KS.sibuk)return;KS.sibuk=true;let r;
+    try{r=await olRest('rpc/erp_cek_batas',{method:'POST',body:JSON.stringify({p_items:p.items,p_diskon:p.diskon,p_pin:pin||null,p_alasan:alasan||null})})}
+    catch(e){if(e.net||OL.offline)r={ok:true,luring:true};else{KS.sibuk=false;toast('Harga belum bisa diperiksa: '+e.message,true);return}}
+    KS.sibuk=false;
+    if(!r||!r.ok)return tahan(r||{});
+    tutup();KS.p=null;
+    if(JSON.stringify(p.ambil())!==p.kunci)return toast('Keranjang berubah. Tekan proses sekali lagi.',true);
+    const n0=S.docs.length;KS.ok=true;try{p.go()}finally{KS.ok=false}
+    if(r.izin&&S.docs.length>n0){const d=S.docs[S.docs.length-1];d.izinPos={status:'PIN pemilik',alasan:String(alasan||''),oleh:'PIN pemilik',id:r.izin,ts:new Date().toISOString()};commit()}
+  }
+  ACT['ks-batal']=()=>{tutup();KS.p=null;if(ACT['fpv-tutup'])ACT['fpv-tutup']();closeModal()};
+  ACT['ks-izin']=()=>{const pin=String(($('#ks-pin')||{}).value||''),al=String(($('#ks-al')||{}).value||'').trim();if(!pin)return toast('Isi PIN pemilik',true);cek(lpHash(pin),al)};
+  function pagar(key,ambil){
+    const orig=ACT[key];if(!orig)return;
+    ACT[key]=function(){
+      if(!kasirAman()||KS.ok)return orig.apply(this,arguments);
+      if(KS.sibuk)return;
+      const g=ambil();if(!g||!g.items.length)return orig.apply(this,arguments);
+      const self=this,args=arguments;KS.p={items:g.items,diskon:g.diskon,ambil,kunci:JSON.stringify(g),go:()=>orig.apply(self,args)};cek();
+    };
+  }
+  const isi=a=>(a||[]).filter(c=>c.sku&&+c.qty>0).map(c=>({sku:c.sku,qty:+c.qty,harga:+c.harga||0}));
+  pagar('pos-konf-ok',()=>({items:isi(P().cart),diskon:{tipe:P().dTipe,nilai:+P().dNilai||0}}));
+  pagar('fpv-ok',()=>NF.jual?{items:isi(NF.items),diskon:{tipe:NF.dTipe,nilai:+NF.dNilai||0}}:null);
 })();
 </script>
 </body></html>
