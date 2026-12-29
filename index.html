@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="imagritama-build" content="20261229-tahan1"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1b44"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="IMAGRITAMA"><meta name="format-detection" content="telephone=no"><style>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="imagritama-build" content="20261229-buka1"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1b44"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="IMAGRITAMA"><meta name="format-detection" content="telephone=no"><style>
 
 @media (max-width:600px){
 
@@ -35771,18 +35771,6 @@ ${dk?`<details class="pmu-dt" ${U.buka.pak||(e.gabung&&e.gabung!=='ya')?'open':'
   /* awal: 7 hari terakhir; beri tahu bila izin baru disetujui */
   const _t=olTampil;olTampil=function(){if(kasirAman()){ui.period=minggu();aman=ui.period}return _t.apply(this,arguments)};
   let tahu=null;const _a=adoptState;adoptState=function(){const r=_a.apply(this,arguments);try{if(kasirAman()){const n=izin().map(a=>a.id);if(tahu)izin().filter(a=>!tahu.includes(a.id)).forEach(a=>toast('Admin mengizinkan '+rentang(a)));tahu=n}}catch(e){}return r};
-})();
-</script>
-<script>
-/* Penjualan ditahan sementara, perintah pemilik 29 Des 2026 17.31. Buka kembali: kosongkan daftar TAHAN_JUAL. */
-const TAHAN_JUAL=['SKU-0324','SKU-0325'];
-(()=>{
-  const kena=L=>(L||[]).map(x=>x&&x.sku).find(k=>TAHAN_JUAL.includes(k));
-  const tolak=k=>{toast((((skuOf(k)||{}).nama)||k)+' sementara tidak dijual. Penjualannya ditahan pemilik.',true)};
-  const _add=addToCart;addToCart=function(sku){if(TAHAN_JUAL.includes(sku)){tolak(sku);return false}return _add.apply(this,arguments)};
-  const _pp=ACT['pos-proses'];ACT['pos-proses']=function(){const k=kena(P().cart);if(k)return tolak(k);return _pp.apply(this,arguments)};
-  const _nf=ACT['nf-save'];ACT['nf-save']=function(){const k=NF&&NF.jual?kena(NF.items):null;if(k)return tolak(k);return _nf.apply(this,arguments)};
-  const _po=ACT['po-proses-ok'];ACT['po-proses-ok']=function(t){try{const o=S.po.find(x=>x.no===t.dataset.no);if(o&&o.jenis==='SO'){const L=o.items.filter((i,n)=>{const e=document.querySelector('.pp-q[data-i="'+n+'"]');return !e||+e.value>0}),k=kena(L);if(k)return tolak(k)}}catch(e){}return _po.apply(this,arguments)};
 })();
 </script>
 </body></html>
