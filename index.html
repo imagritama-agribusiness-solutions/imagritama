@@ -35773,5 +35773,123 @@ ${dk?`<details class="pmu-dt" ${U.buka.pak||(e.gabung&&e.gabung!=='ya')?'open':'
   let tahu=null;const _a=adoptState;adoptState=function(){const r=_a.apply(this,arguments);try{if(kasirAman()){const n=izin().map(a=>a.id);if(tahu)izin().filter(a=>!tahu.includes(a.id)).forEach(a=>toast('Admin mengizinkan '+rentang(a)));tahu=n}}catch(e){}return r};
 })();
 </script>
+<!-- IMAGRITAMA Quick Checkout: presentation only; existing transaction engine unchanged -->
+<style id="im-pos-quickcheckout-css">
+#cartcol .imqc-panel{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px;margin-top:10px;scroll-margin:12px}
+#cartcol .imqc-panel[hidden],#cartcol .imqc-action[hidden]{display:none!important}
+#cartcol .imqc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#cartcol .imqc-head .ch{margin:0}
+#cartcol .imqc-total{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--blue-h);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+#cartcol .imqc-total strong{font-size:19px;color:var(--ink);white-space:nowrap}
+#cartcol .imqc-panel .pay{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px}
+#cartcol .imqc-panel .pay label{min-height:40px;padding:8px 9px;justify-content:center;white-space:nowrap;font-size:13px}
+#cartcol .imqc-panel .in{min-height:36px;height:auto}
+#cartcol .imqc-quick{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}
+#cartcol .imqc-quick .btn{min-height:32px}
+#cartcol .imqc-panel #pos-kembali:not(:empty){background:var(--bg);border-radius:8px;padding:8px;font-size:14px}
+#cartcol .imqc-panel #pos-kembali b{color:var(--green);font-size:17px}
+#cartcol .imqc-options{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
+#cartcol .imqc-options summary{cursor:pointer;font-weight:600;color:var(--ink)}
+#cartcol .imqc-actions{position:sticky;bottom:0;background:var(--card);z-index:2;padding:6px 0}
+#cartcol .imqc-actions .imqc-action{flex:1;min-width:0}
+@media(max-width:600px){#cartcol .imqc-panel{padding:10px}#cartcol .imqc-panel .pay{grid-template-columns:repeat(2,minmax(0,1fr))}#cartcol .row.imqc-actions:has([data-act="pos-proses"]){flex-wrap:wrap!important}#cartcol .imqc-actions .imqc-action{flex:1 1 100%}#cartcol .imqc-panel .pay label{min-height:44px}}
+</style>
+<script id="im-pos-quickcheckout">
+(function(){
+  'use strict';
+  // Only moves existing controls after render. No payment, stock, tax, price,
+  // shift, approval, receipt, draft, database or persistence handlers replaced.
+  let opened=false,advanced=false,queued=false,activeCart=null;
+  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const button=(cls,text)=>{const b=el('button',cls,text);b.type='button';return b};
+  const topChild=(node,root)=>{while(node&&node.parentElement!==root)node=node.parentElement;return node};
+  function amount(){try{return Math.max(0,Number(posCalc().total)||0)}catch(e){return 0}}
+  function state(){try{return P()}catch(e){return null}}
+  function quick(panel){
+    const input=panel.querySelector('#pos-diterima');
+    if(!input)return;
+    const total=amount(),rounded=Math.ceil(total),sig=String(rounded);
+    let q=panel.querySelector('.imqc-quick');
+    if(q&&q.dataset.total===sig)return;
+    if(!q){q=el('div','imqc-quick');input.closest('.rpin')?input.closest('.rpin').after(q):input.after(q)}
+    q.dataset.total=sig;q.replaceChildren();
+    const next=[10000,50000,100000].map(x=>Math.ceil(rounded/x)*x).filter(x=>x>rounded);
+    const opts=[rounded,...new Set(next)].slice(0,4);
+    opts.forEach((val,i)=>{
+      const b=button('btn sm',i===0?'Uang pas':rp(val));
+      b.addEventListener('click',()=>{
+        // Dispatch the same event used by the existing formatted cash input.
+        input.value=String(val);input.dispatchEvent(new Event('input',{bubbles:true}));
+        input.focus();
+      });q.append(b);
+    });
+  }
+  function sync(c){
+    const panel=c.querySelector('.imqc-panel'),pay=c.querySelector('.imqc-paybtn'),commit=c.querySelector('[data-act="pos-proses"]');
+    if(!panel||!pay||!commit)return;
+    const p=state();
+    if(p&&p.cart&&p.cart.length===0)opened=false;
+    panel.hidden=!opened;pay.hidden=opened;commit.hidden=!opened;
+    pay.setAttribute('aria-expanded',String(opened));
+    const t=panel.querySelector('.imqc-amount'),v=c.querySelector('#pos-gt');
+    if(t&&v&&t.textContent!==v.textContent)t.textContent=v.textContent;
+    quick(panel);
+  }
+  function reveal(c){
+    opened=true;sync(c);
+    const p=c.querySelector('.imqc-panel');
+    if(p){p.scrollIntoView({block:'nearest'});const f=p.querySelector('input[name="metode"]:checked');if(f)try{f.focus({preventScroll:true})}catch(e){f.focus()}}
+  }
+  function enhance(){
+    queued=false;
+    const c=document.getElementById('cartcol');
+    if(!c){opened=false;advanced=false;activeCart=null;return}
+    const initial=c!==activeCart;
+    if(initial){activeCart=c;opened=false;advanced=false}
+    if(c.querySelector('.imqc-panel')){sync(c);return}
+    const methods=c.querySelector('.pay'),commit=c.querySelector('[data-act="pos-proses"]');
+    if(!methods||!commit)return;
+    const first=topChild(methods,c),footer=topChild(commit,c);
+    if(!first||!footer||first===footer)return;
+    const nodes=[];for(let n=first;n&&n!==footer;n=n.nextElementSibling)nodes.push(n);
+    // Fail open, leaving the original UI untouched, if structure changes.
+    if(!nodes.length||nodes[nodes.length-1].nextElementSibling!==footer)return;
+    const p=state();
+    if(initial&&p&&p.cart&&p.cart.length&&(p.metode!=='Tunai'||String(p.diterima||'')!==''))opened=true;
+    const channel=topChild(c.querySelector('#pos-sal'),c),strategy=topChild(c.querySelector('#pos-str'),c);
+    const extra=[channel,strategy].filter((n,i,a)=>n&&n!==first&&n!==footer&&a.indexOf(n)===i);
+    if(extra.length){
+      const d=el('details','imqc-options'),s=el('summary','','Saluran & strategi penjualan');
+      d.append(s);first.before(d);
+      d.open=advanced||Boolean(p&&((p.saluran&&p.saluran!=='Offline Store')||p.strategi));
+      d.addEventListener('toggle',()=>{advanced=d.open});
+      extra.forEach(n=>d.append(n));
+    }
+    const panel=el('section','imqc-panel');panel.id='imqc-payment';panel.setAttribute('aria-label','Pembayaran transaksi');
+    const head=el('div','imqc-head'),title=el('h3','ch','Pembayaran'),back=button('btn sm ghost','Kembali ke keranjang');
+    back.addEventListener('click',()=>{opened=false;sync(c);const b=c.querySelector('.imqc-paybtn');if(b)b.focus()});
+    head.append(title,back);
+    const sum=el('div','imqc-total'),label=el('span','','Total Bayar'),val=el('strong','imqc-amount','');
+    sum.append(label,val);panel.append(head,sum);
+    first.before(panel);nodes.filter(n=>!extra.includes(n)).forEach(n=>panel.append(n));
+    footer.classList.add('imqc-actions');
+    // Preserve the original action and all its event bindings; introduce only
+    // a UI navigation button, never a second transaction-submit pathway.
+    const pay=button('btn pri imqc-action imqc-paybtn','Bayar');pay.setAttribute('aria-controls',panel.id);
+    pay.addEventListener('click',()=>{const q=state();if(q&&q.cart&&!q.cart.length){if(typeof toast==='function')toast('Keranjang masih kosong',true);return}reveal(c)});
+    commit.classList.add('imqc-action');
+    commit.dataset.kl='1';
+    const txt=Array.from(commit.childNodes).find(n=>n.nodeType===3&&n.textContent.trim());
+    if(txt)txt.textContent='Periksa transaksi';
+    commit.before(pay);
+    sync(c);
+  }
+  function queue(){if(!queued){queued=true;requestAnimationFrame(enhance)}}
+  function bind(){const root=document.getElementById('view');if(!root)return;new MutationObserver(queue).observe(root,{childList:true,subtree:true,characterData:true});queue()}
+  // Existing order-preview shortcut must still be able to reach payment.
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="pos-pv-lanjut"]');if(b){const c=document.getElementById('cartcol');if(c){opened=true;sync(c)}}},true);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+})();
+</script>
 </body></html>
 
